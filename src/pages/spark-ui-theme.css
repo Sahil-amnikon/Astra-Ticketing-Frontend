@@ -526,17 +526,6 @@ html.spark-ui body :is(.primary, .secondary, .panel, .stat, .ticket-stat, .corpo
 html.spark-ui body .admin-shell .sidebar nav a:hover {
   transform: none;
 }
-html.spark-ui body .corporate-metrics > .corporate-metric {
-  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
-}
-html.spark-ui body .corporate-metrics > .corporate-metric:is(:hover, :focus-visible) {
-  background: var(--spark-hover);
-  border-color: var(--spark-link);
-  box-shadow: var(--shadow-md);
-}
-html.spark-ui body .corporate-metrics > .corporate-metric:is(:hover, :focus-visible) .corporate-metric-arrow {
-  color: var(--spark-link);
-}
 html.spark-ui body :is(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 3px solid var(--spark-link);
   outline-offset: 3px;
@@ -570,6 +559,7 @@ html.spark-ui body :is(a, button, input, select, textarea, [tabindex]):focus-vis
     scroll-behavior: auto !important;
   }
 }
+
 /* Workspace chooser reference styling: scoped to the entry-page cards. */
 html.spark-ui body .astra-workspace-picker .astra-picker-grid > .astra-picker-card {
   border-radius: 22px;
@@ -593,6 +583,7 @@ html.spark-ui body .astra-workspace-picker .astra-picker-grid > .astra-picker-ca
   border-color: var(--workspace-accent);
   box-shadow: 0 14px 32px rgb(24 45 80 / 8%);
 }
+
 /* Keep accordion hover fills inside their rounded card headers. */
 html.spark-ui body :is(.expandable-panel, .tag-select-dropdown) > summary,
 html.spark-ui body :is(.expandable-panel, .tag-select-dropdown) > summary:hover {
@@ -606,6 +597,7 @@ html.spark-ui body :is(.expandable-panel, .tag-select-dropdown)[open] > summary:
   border-bottom-left-radius: 0;
   border-bottom-right-radius: 0;
 }
+
 /* Knowledge and catalogue card actions and pagination remain readable. */
 html.spark-ui body .knowledge-edit-button {
   align-self: flex-start;
@@ -633,4 +625,16 @@ html.spark-ui[data-theme='dark'] body .knowledge-pagination .secondary:disabled 
   color: var(--spark-muted);
   opacity: 1;
   cursor: not-allowed;
+}
+
+html.spark-ui body .corporate-metrics > .corporate-metric {
+  transition: background-color 160ms ease, border-color 160ms ease, box-shadow 160ms ease;
+}
+html.spark-ui body .corporate-metrics > .corporate-metric:is(:hover, :focus-visible) {
+  background: var(--spark-hover);
+  border-color: var(--spark-link);
+  box-shadow: var(--shadow-md);
+}
+html.spark-ui body .corporate-metrics > .corporate-metric:is(:hover, :focus-visible) .corporate-metric-arrow {
+  color: var(--spark-link);
 }

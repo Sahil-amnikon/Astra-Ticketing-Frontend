@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import './knowledge-content.css';
+import { readRichKnowledge, renderRichKnowledge, richKnowledgeEditorNodes, serializeRichKnowledge } from './knowledge-rich';
 import { readKnowledgeDetails, KnowledgeDetailsSummary, type KnowledgeDetails } from './knowledge-details';
 
 export type KnowledgeAsset = { id: string; name: string; type: string; size: number };
@@ -18,7 +19,9 @@ export function parseKnowledge(body = ''): { text: string; files: KnowledgeAsset
 }
 export function KnowledgeContent({ body, id }: { body: string; id: string }) {
   const content = parseKnowledge(body);
+  const rich = readRichKnowledge(content.text);
   const used = new Set<string>();
+  if (rich) return <div className="kb-content"><KnowledgeDetailsSummary details={content.details} /><div className="kb-legacy-article">{renderRichKnowledge(rich, id, content.files)}</div></div>;
   const parts = content.text.split(/(\[\[KB_IMAGE:[a-f0-9]{64}\]\])/g);
   return <div className="kb-content"><KnowledgeDetailsSummary details={content.details} /><div className="v38-prewrap">{parts.map((part, index) => {
     const hash = /^\[\[KB_IMAGE:([a-f0-9]{64})\]\]$/.exec(part)?.[1];
@@ -40,6 +43,7 @@ export function KnowledgeEditor({ body, articleId, onFiles }: { body: string; ar
   type InlineUpload = KnowledgeUpload & { id: string; type: string };
   const [uploads, setUploads] = useState<InlineUpload[]>([]);
   const [text, setText] = useState(initial.text);
+  const rich = readRichKnowledge(initial.text);
   const editor = useRef<HTMLDivElement>(null);
   const selection = useRef<Range | null>(null);
   const readingFiles = useRef(false);
@@ -76,7 +80,7 @@ export function KnowledgeEditor({ body, articleId, onFiles }: { body: string; ar
   }
   function synchronize(nextUploads = uploads, nextRetained = retained) {
     if (!editor.current) return;
-    setText(serialize(editor.current));
+    setText(rich ? serializeRichKnowledge(editor.current) : serialize(editor.current));
     const ids = new Set([...editor.current.querySelectorAll<HTMLImageElement>('img[data-kb-image]')].map(image => image.dataset.kbImage));
     const kept = nextRetained.filter(file => !file.type.startsWith('image/') || ids.has(file.id));
     const added = nextUploads.filter(file => !file.type.startsWith('image/') || ids.has(file.id));
@@ -85,6 +89,15 @@ export function KnowledgeEditor({ body, articleId, onFiles }: { body: string; ar
   useEffect(() => {
     const host = editor.current;
     if (!host) return;
+    if (rich && articleId) {
+      host.classList.add('kb-legacy-article');
+      host.append(...richKnowledgeEditorNodes(rich, hash => {
+        const file = initial.files.find(f => f.id === hash && f.type.startsWith('image/'));
+        return file ? imageNode(file, `/api/knowledge/${articleId}/files/${file.id}`) : undefined;
+      }));
+      setText(serializeRichKnowledge(host));
+      return () => { host.replaceChildren(); };
+    }
     const inserted = new Set<string>();
     for (const part of initial.text.split(/(\[\[KB_IMAGE:[a-f0-9]{64}\]\])/g)) {
       const hash = /^\[\[KB_IMAGE:([a-f0-9]{64})\]\]$/.exec(part)?.[1];
@@ -114,7 +127,7 @@ export function KnowledgeEditor({ body, articleId, onFiles }: { body: string; ar
   async function addFiles(files: File[]) {
     if (readingFiles.current || !files.length) return;
     setError('');
-    if (retained.length + uploads.length + files.length > 10) { setError('Attach up to 10 files.'); return; }
+    if (retained.length + uploads.length + files.length > Math.max(10, initial.files.length)) { setError('Attach up to 10 files.'); return; }
     const total = retained.reduce((n, f) => n + f.size, 0) + uploads.reduce((n, f) => n + atob(f.data).length, 0) + files.reduce((n,f) => n + f.size,0);
     if (files.some(f => f.size < 1 || f.size > 5 * 1024 * 1024) || total > 10 * 1024 * 1024) { setError('Each file can be up to 5 MB; total attachments up to 10 MB.'); return; }
     readingFiles.current = true; setReading(true);

@@ -1,11 +1,15 @@
 'use client';
+import ReviewPendingBadge from '../review-pending-badge';
+import { deliveryAllowed } from '../delivery-permissions';
 import { uiLabel } from '../ui-label';
 import Link from '../../navigation/link';
 import { useNavigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
+import ContentActivity from './content-activity';
 import KnowledgeReview from './knowledge-review';
 import ArticleTicketPicker from './article-ticket-picker';
 import { KnowledgeContent, KnowledgeEditor, parseKnowledge, type KnowledgeUpload } from './knowledge-content';
+import { readRichKnowledge, richKnowledgeText } from './knowledge-rich';
 import { KnowledgeScopeFields, KnowledgeSpecifications, knowledgeDetailsFromForm } from './knowledge-details';
 import {
   WorkspaceFrame,
@@ -66,7 +70,7 @@ export default function KnowledgeWorkspace({
   const [reviewing, setReviewing] = useState(() => new URLSearchParams(window.location.search).get(catalogue ? 'reviewService' : 'reviewKB') === '1');
   const [uploads, setUploads] = useState<KnowledgeUpload[]>([]);
   const [retainedAttachments, setRetainedAttachments] = useState<string[]>([]);
-  const reviewer = session?.user.roles.some(r => ['TEAM_LEAD','MANAGER','ADMIN'].includes(r));
+  const reviewer = deliveryAllowed(session?.user, catalogue?'SC':'KB', 'REVIEW');
   function editArticle(entry: Entry | null) { setUploads([]); setRetainedAttachments(parseKnowledge(entry?.body).files.map(f => f.id)); setEditor(entry); setSelected(undefined); setReviewing(false); }
   const [tickets, setTickets] = useState<
     { id: string; ticket_number: string; subject: string }[]
@@ -164,7 +168,7 @@ export default function KnowledgeWorkspace({
       csrfToken={session?.csrfToken}
       error={w.error}
       notice={w.notice}
-      pageHeading={<section className="page-heading panel kb-heading"><div><p className="eyebrow">ASTRA / TICKETING SYSTEM</p><h1>{editorPage?editor?catalogue?'Edit service':'Edit article':catalogue?'New service':'New article':detailPage?'Knowledge article':catalogue?'Service catalogue':'Knowledge base'}</h1><p>{catalogue?'Define approved services and collect the information needed to fulfil requests.':'Find published guidance and share solutions with the right audience.'}</p></div><div className="kb-heading-actions">{editorPage||detailPage?<button type="button" className="secondary" onClick={()=>detailPage?navigate(listUrl):cancelEditor()}>{catalogue?'Back to services':'Back to articles'}</button>:null}{reviewer&&!editorPage&&!detailPage ? <button type="button" className="secondary" onClick={() => {setReviewing(!reviewing);setEditor(undefined);setSelected(undefined);}}>{reviewing ? catalogue?'Back to services':'Back to articles' : catalogue?'Review services':'Review KB'}</button> : null}{!editorPage&&!detailPage&&(data?.canManage || (limitedAuthor && options.clients.length > 0)) ? <button type="button" className="primary" onClick={() => navigate(listUrl+'&new=1')}>{catalogue?'+ Add service':'+ Add article'}</button> : null}</div></section>}
+      pageHeading={<section className="page-heading panel kb-heading"><div><p className="eyebrow">ASTRA / TICKETING SYSTEM</p><h1>{editorPage?editor?catalogue?'Edit service':'Edit article':catalogue?'New service':'New article':detailPage?'Knowledge article':catalogue?'Service catalogue':'Knowledge base'}</h1><p>{catalogue?'Define approved services and collect the information needed to fulfil requests.':'Find published guidance and share solutions with the right audience.'}</p></div><div className="kb-heading-actions">{editorPage||detailPage?<button type="button" className="secondary" onClick={()=>detailPage?navigate(listUrl):cancelEditor()}>{catalogue?'Back to services':'Back to articles'}</button>:null}{reviewer&&!editorPage&&!detailPage ? <button type="button" className="secondary" onClick={() => {setReviewing(!reviewing);setEditor(undefined);setSelected(undefined);}}>{reviewing ? catalogue?'Back to services':'Back to articles' : <>{catalogue?'Review services':'Review KB'}{session && <ReviewPendingBadge kind={catalogue?'SERVICE':'KNOWLEDGE'} userId={session.user.id} />}</>}</button> : null}{!editorPage&&!detailPage&&deliveryAllowed(session?.user,catalogue?'SC':'KB','CREATE')&&(data?.canManage || (limitedAuthor && options.clients.length > 0)) ? <button type="button" className="primary" onClick={() => navigate(listUrl+'&new=1')}>{catalogue?'+ Add service':'+ Add article'}</button> : null}</div></section>}
     >
       {reviewing && reviewer && session ? <KnowledgeReview kind={catalogue?'SERVICE':'KNOWLEDGE'} csrfToken={session.csrfToken} revision={revision} organizations={options.clients} onReviewed={w.refresh} /> : null}
       {!reviewing || !reviewer ? <>
@@ -246,7 +250,7 @@ export default function KnowledgeWorkspace({
               .then(() => {
                 setEditor(undefined);
                 setSelected(undefined);
-                if(creationPage||detailPage)navigate(listUrl);
+                if(creationPage)navigate(listUrl);
               })
               .catch(() => {});
           }}
@@ -432,6 +436,7 @@ export default function KnowledgeWorkspace({
               </button>
             </form>
           ) : null}
+          {staff ? <ContentActivity kind={catalogue?'SERVICE':'KNOWLEDGE'} id={selected.id} revision={revision} request={request}/> : null}
         </section>
       ) : null}
       {!editorPage && !detailPage && <div className="v38-card-grid">
@@ -455,7 +460,7 @@ export default function KnowledgeWorkspace({
             </h2>
             {!catalogue ? <p className="kb-article-author"><strong>Created by:</strong> {x.author_name || 'Not available'}</p> : null}
             <p>
-              {(x.description ?? parseKnowledge(x.body).text).slice(0, 240)}
+              {(x.description ?? (readRichKnowledge(parseKnowledge(x.body).text) ? richKnowledgeText(readRichKnowledge(parseKnowledge(x.body).text)!) : parseKnowledge(x.body).text)).slice(0, 240)}
               {(parseKnowledge(x.body).text.length) > 240 ? '…' : ''}
             </p>
             {(data?.canManage && (data.isAdmin || x.client_id)) || x.can_edit_own_article ? (

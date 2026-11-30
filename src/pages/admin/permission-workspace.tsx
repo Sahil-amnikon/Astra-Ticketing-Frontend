@@ -56,6 +56,18 @@ const modules = [
           ['TICKETS_APPROVE', 'Approve'],
         ],
       },
+      { name: 'Change Management', path: '/changes', actions: [
+        ['CM_CREATE', 'Create'], ['CM_REVIEW', 'Review submissions'], ['CM_APPROVE', 'Approve / Request changes'],
+      ] },
+      { name: 'Problem Management', path: '/problems', actions: [
+        ['PM_CREATE', 'Create'], ['PM_REVIEW', 'Review submissions'], ['PM_APPROVE', 'Approve / Request changes'],
+      ] },
+      { name: 'Knowledge Base', path: '/knowledge', actions: [
+        ['KB_CREATE', 'Create'], ['KB_REVIEW', 'Review submissions'], ['KB_APPROVE', 'Approve / Request changes'],
+      ] },
+      { name: 'Service Catalogue', path: '/catalogue', actions: [
+        ['SC_CREATE', 'Create'], ['SC_REVIEW', 'Review submissions'], ['SC_APPROVE', 'Approve / Request changes'],
+      ] },
     ],
   },
   {
@@ -280,10 +292,13 @@ export default function PermissionWorkspace({
     !loading &&
     !busy &&
     (mode === 'role' ? Boolean(role?.editable) : Boolean(user) && !fixedUser);
+  const deliveryRole = user?.customRoleId ? roles.find(entry => entry.code === `custom-${user.customRoleId}`)
+    : roles.find(entry => entry.code === (actualRoles.includes('TEAM_LEAD') ? 'TEAM_LEAD' : 'TECHNICIAN'));
   const base =
     mode === 'role'
       ? []
-      : [...(role?.permissions ?? []), ...(user?.groupPermissions ?? [])];
+      : [...(role?.permissions ?? []).filter(code => !/^(CM|PM|KB|SC)_/.test(code)),
+          ...(deliveryRole?.permissions ?? []).filter(code => /^(CM|PM|KB|SC)_/.test(code)), ...(user?.groupPermissions ?? [])];
   const enabled = (code: string) =>
     (mode === 'role' || Boolean(user)) &&
     available.includes(code) &&
@@ -302,16 +317,11 @@ export default function PermissionWorkspace({
             : 'Inherited from role'
           : 'Not granted';
   const change = (code: string, checked: boolean) => {
-    setGrants((current) =>
-      checked
-        ? [...new Set([...current, code])]
-        : current.filter((p) => p !== code),
-    );
-    setDenials((current) =>
-      checked || mode === 'role'
-        ? current.filter((p) => p !== code)
-        : [...new Set([...current, code])],
-    );
+    const delivery = /^(CM|PM|KB|SC)_/.test(code);
+    const affected = delivery && checked && code.endsWith('_APPROVE') ? [code, code.replace('_APPROVE','_REVIEW')]
+      : delivery && !checked && code.endsWith('_REVIEW') ? [code, code.replace('_REVIEW','_APPROVE')] : [code];
+    setGrants(current => checked ? [...new Set([...current, ...affected])] : current.filter(p => !affected.includes(p)));
+    setDenials(current => checked || mode === 'role' ? current.filter(p => !affected.includes(p)) : [...new Set([...current,...affected])]);
     setDirty(true);
     setNotice('');
   };
@@ -347,6 +357,7 @@ export default function PermissionWorkspace({
       setBusy(false);
     }
   }
+  const addRoleButton = mode === 'role' ? <button type="button" className="primary" disabled={busy || loading} onClick={() => { if (canLeave()) setAddingRole(true); }}>+ Add role</button> : null;
   async function deleteRole() {
     if (busy || loading || !selectedRole?.custom) return;
     setError(''); setNotice('');
@@ -366,7 +377,6 @@ export default function PermissionWorkspace({
     } catch (failure) { setError((failure as Error).message); }
     finally { setBusy(false); }
   }
-  const addRoleButton = mode === 'role' ? <button type="button" className="primary" disabled={busy || loading} onClick={() => { if (canLeave()) setAddingRole(true); }}>+ Add role</button> : null;
   return (
     <section
       className="access-workspace"

@@ -243,11 +243,6 @@ html body .problem-dialog-backdrop > .problem-add-dialog {
   font-size: 12px;
   cursor: pointer;
 }
-.problem-module button:not(.secondary):not(.problem-record):hover:not(:disabled) {
-  background: var(--spark-secondary, #1e40af);
-  border-color: var(--spark-secondary, #1e40af);
-  color: #fff;
-}
 .problem-module button:disabled {
   opacity: 0.55;
   cursor: not-allowed;
@@ -255,6 +250,7 @@ html body .problem-dialog-backdrop > .problem-add-dialog {
 .problem-module .panel {
   min-width: 0;
 }
+
 /* Problem results: clear separation, rounded headers and readable dark text. */
 html.spark-ui body .problem-module .problem-filters + p {
   margin: 16px 0 12px;
@@ -296,6 +292,13 @@ html.spark-ui[data-theme='dark'] body .problem-module .problem-status:is(.status
   background: var(--spark-success-soft);
   color: var(--spark-success-text);
 }
+
+.problem-module button:not(.secondary):not(.problem-record):hover:not(:disabled) {
+  background: var(--spark-secondary, #1e40af);
+  border-color: var(--spark-secondary, #1e40af);
+  color: #fff;
+}
+
 /* A problem reference is a table action, not a nested card. */
 html.spark-ui body .problem-module .problem-table .problem-record,
 html.spark-ui body .problem-module .problem-table .problem-record:hover {

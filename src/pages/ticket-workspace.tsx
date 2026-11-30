@@ -3,7 +3,7 @@ import ProfileIdentity from './profile-identity';
 import { uiLabel } from './ui-label';
 'use client';
 import { reviewedFetch } from './reviewed-fetch';
-import { formatApiDate } from './api-time';
+import { formatApiDate, parseApiTimestamp } from './api-time';
 import ExpandablePanel from './expandable-panel';
 import WorkspaceNavigation from './workspace-navigation';
 import AdministrationOversight from './administration-oversight';
@@ -17,11 +17,13 @@ import ManagementOverview from './management/management-overview';
 import type { ApiRequest } from './workspace-tools';
 import TicketTags, { TagPicker, TicketTagEditor } from './ticket-tags';
 import HelpChat from './help-chat';
+import { describeActivityDetails } from './activity-details';
 import MailTimeline from './mail-timeline';
+import ReviewPendingBadge, { reviewQueueChanged } from './review-pending-badge';
 import TicketQaCheck from './ticket-qa-check';
+import TicketQaSummary, { TicketQaBadge, ticketQaCanClose } from './ticket-qa-summary';
+import { qaTicketIsResolved } from './ticket-qa-policy';
 import TicketInformation from './ticket-information';
-import TicketCategoryFields from './ticket-category-fields';
-import { ticketCategorySelection } from './ticket-category-selection';
 import TicketCommentPage from './ticket-comment-page';
 import RequesterSelect from './requester-select';
 import { initialTicketTechnician, technicianOptions } from './ticket-assignee-default';
@@ -79,6 +81,7 @@ interface TicketPage {
   pageSize: number;
 }
 interface TicketFilters {
+  qaStatus: string;
   dashboardFilter: string;
   q: string;
   status: string;
@@ -160,6 +163,7 @@ const workspaceLabel = (mode: Mode) =>
       ? 'Management'
       : 'Technician Portal';
 const emptyTicketFilters: TicketFilters = {
+  qaStatus: '',
   dashboardFilter: '',
   q: '',
   status: '',
@@ -319,6 +323,7 @@ function TicketWorkspaceScreen({
     if (reviewing) {
       listQuery.delete('status');
       listQuery.delete('dashboardFilter');
+      listQuery.delete('qaStatus');
     }
     const path =
       view === 'dashboard'
@@ -693,6 +698,7 @@ function TicketWorkspaceScreen({
           ) : null}
           {session && view === 'list' && data && options ? (
             <TicketList
+              reviewerId={session.user.id}
               mode={mode}
               page={data as unknown as TicketPage}
               scope={ticketScope}
@@ -719,6 +725,7 @@ function TicketWorkspaceScreen({
           ) : null}
           {!loading &&
           session &&
+          mode !== 'admin' &&
           view === 'new' &&
           options ? (
             <NewTicket
@@ -746,12 +753,15 @@ function TicketWorkspaceScreen({
               onNotice={setNotice}
               refresh={() => setRevision((value) => value + 1)}
               canEdit={
-                (session.user.roles.some((role) =>
-                  ['TEAM_LEAD', 'MANAGER', 'ADMIN'].includes(role),
-                ) ||
+                (canReviewTickets(session.user.roles) ||
                   String(
                     (data as unknown as TicketDetail).ticket.assigned_user_id,
-                  ) === session.user.id)
+                  ) === session.user.id ||
+                  Boolean(
+                    (data as unknown as TicketDetail).collaborators?.some(
+                      (x) => String(x.user_id) === session.user.id,
+                    ),
+                  ))
               }
               canAssign={canAssignTickets(session.user)}
               canReview={canReviewTickets(session.user.roles)}
@@ -759,7 +769,7 @@ function TicketWorkspaceScreen({
               viewerId={session.user.id}
               viewerName={session.user.displayName}
               canDecideApproval={
-                allowed('TICKETS_APPROVE') ?? false
+                mode !== 'admin' && (allowed('TICKETS_APPROVE') ?? false)
               }
               intern={session.user.roles.includes('INTERN')}
               canRespondHelp={
@@ -952,6 +962,7 @@ function DistributionChart({
 }
 
 function TicketList({
+  reviewerId,
   mode,
   page,
   scope,
@@ -970,6 +981,7 @@ function TicketList({
   mode: Mode;
   page: TicketPage;
   scope: 'my' | 'team' | 'internal';
+  reviewerId: string;
   reviewing: boolean;
   canReview: boolean;
   options: Options;
@@ -1071,7 +1083,7 @@ function TicketList({
               : 'My tickets'
         }
         detail={reviewing
-          ? `${page.total} resolved ticket${page.total === 1 ? '' : 's'} waiting for review and closure.`
+          ? `${page.total} resolved ticket${page.total === 1 ? '' : 's'} awaiting QA.`
           : `${page.total} ticket${page.total === 1 ? '' : 's'} in this queue.${filters.dashboardFilter ? ' ' + dashboardFilterLabels[filters.dashboardFilter] + '.' : ''}`}
         action={
           <div className="heading-actions" style={{ display: 'flex' }}>
@@ -1079,12 +1091,14 @@ function TicketList({
               <Link className="secondary" href={ticketListPath(mode)}>Back to tickets</Link>
             ) : (
               <>
-                {canReview && <Link className="secondary" href={ticketReviewPath(mode)}>Review queue</Link>}
-                {(mode === 'technician' || mode === 'admin') && (
-                  <Link className="primary" href={mode === 'admin' ? '/admin/tickets/new' : '/operations/new'}>
-                    + New Ticket
-                  </Link>
-                )}
+                {canReview && <Link className="secondary" href={ticketReviewPath(mode)}>Review queue<ReviewPendingBadge kind="TICKET" userId={reviewerId} /></Link>}
+                {
+                  mode === 'technician' ? (
+                    <Link className="primary" href="/operations/new">
+                      + New Ticket
+                    </Link>
+                  ) : undefined
+                }
               </>
             )}
           </div>
@@ -1153,6 +1167,7 @@ function TicketList({
                 ))}
               </select>
             </label>
+            {!reviewing && <label className="compact-select"><span className="sr-only">QA queue</span><select aria-label="QA queue" value={filters.qaStatus} onChange={event => update('qaStatus', event.target.value)}><option value="">Any QA status</option><option value="PENDING">Awaiting QA</option><option value="NEEDS_CORRECTION">Needs correction</option><option value="PASSED">Ready to close</option></select></label>}
             <label className="compact-select">
               <span className="sr-only">Priority</span>
               <select
@@ -1402,6 +1417,7 @@ function TicketTable({
                 </td>
                 <td>
                   <TicketBadge kind="status" value={String(ticket.status)} />
+                  <TicketQaBadge ticket={ticket} />
                 </td>
                 <td>
                   <TicketBadge
@@ -1635,12 +1651,10 @@ function useTicketAssignees(
   clientId: string,
   siteId: string,
   request: (path: string, init?: RequestInit) => Promise<unknown>,
-  includeAllStaff = false,
 ) {
   const [result, setResult] = useState<{ path: string; items: Row[]; error?: string }>();
   const query = new URLSearchParams({ clientId });
   if (siteId) query.set('siteId', siteId);
-  if (includeAllStaff) query.set('includeAllStaff', 'true');
   const path = clientId ? `/tickets/assignees?${query}` : '';
 
   useEffect(() => {
@@ -1658,14 +1672,9 @@ function useTicketAssignees(
     return () => controller.abort();
   }, [path, request]);
 
-  const current = result?.path === path ? result : undefined;
-  const items = current?.items ?? [];
-  return {
-    items: items.filter((item) => Number(item.can_assign ?? 1) === 1),
-    unavailable: items.filter((item) => Number(item.can_assign ?? 1) === 0),
-    error: current?.error,
-    loading: !current && !!path,
-  };
+  return result && result.path === path
+    ? { ...result, loading: false }
+    : { items: [] as Row[], error: undefined, loading: !!path };
 }
 
 function NewTicket({
@@ -1687,8 +1696,7 @@ function NewTicket({
   const [clientId, setClientId] = useState('');
   const [requesterIds, setRequesterIds] = useState<string[]>([]);
   const [attachments, setAttachments] = useState<File[]>([]);
-  const [categoryParentIds,setCategoryParentIds]=useState<string[]>([]);
-  const [categoryChildIds,setCategoryChildIds]=useState<string[]>([]);
+  const [categoryParentId, setCategoryParentId] = useState('');
   const [serviceTemplateClient,setServiceTemplateClient]=useState('');
   const [form, setForm] = useState({
     serviceTemplateId: '',
@@ -1706,13 +1714,14 @@ function NewTicket({
   });
   const contacts = options.contacts.filter((item) => item.client_id === clientId && item.site_id === form.siteId);
   const sites = options.sites.filter((item) => item.client_id === clientId);
-  const assignees = useTicketAssignees(
-    clientId, form.siteId, request,
-  );
+  const assignees = useTicketAssignees(clientId, form.siteId, request);
   const selectedAssignee = assignees.items.some((item) => item.id === form.assignedUserId)
     ? form.assignedUserId : '';
   const displayedAssignees = technicianOptions(assignees.items, session.user);
-  const ticketCategories=options.categories.map(item=>({id:String(item.id),name:String(item.name),parent_id:item.parent_id?String(item.parent_id):undefined}));
+  const categoryParents = options.categories.filter((item) => !item.parent_id);
+  const categoryChildren = options.categories.filter(
+    (item) => item.parent_id === categoryParentId,
+  );
   useEffect(() => {
     const id = new URLSearchParams(window.location.search).get('template');
     if (!id) return;
@@ -1736,8 +1745,7 @@ function NewTicket({
           (c) => c.id === template.category_id,
         );
         if (template.client_id) setClientId(template.client_id);
-        setCategoryParentIds(category?[String(category.parent_id??category.id)]:[]);
-        setCategoryChildIds(category?.parent_id?[String(category.id)]:[]);
+        setCategoryParentId(String(category?.parent_id ?? category?.id ?? ''));
         setForm((f) => ({
           ...f,
           serviceTemplateId: template.id,
@@ -1764,8 +1772,6 @@ function NewTicket({
       onError(assignees.error ?? 'The selected technician does not have access to this MSP or client. Choose an eligible technician or check your account access.');
       return;
     }
-    const categorySelection=ticketCategorySelection(ticketCategories,categoryParentIds,categoryChildIds);
-    if(categorySelection.error){onError(categorySelection.error);return;}
     setSaving(true);
     onError('');
     try {
@@ -1784,8 +1790,7 @@ function NewTicket({
           clientId,
           additionalRequesterIds: requesterIds.slice(1),
           siteId: form.siteId || undefined,
-          categoryId: categorySelection.primary,
-          categoryIds: categorySelection.ids,
+          categoryId: form.categoryId,
           assignedUserId: selectedAssignee || undefined,
           departmentId: form.departmentId || undefined,
           locationText: form.locationText.trim() || undefined,
@@ -2028,7 +2033,32 @@ function NewTicket({
                 ))}
               </select>
             </label>
-            <TicketCategoryFields categories={ticketCategories} parents={categoryParentIds} children={categoryChildIds} onParents={setCategoryParentIds} onChildren={setCategoryChildIds}/>
+            <Select
+              label="Category"
+              value={categoryParentId}
+              onChange={(value) => {
+                setCategoryParentId(value);
+                const hasChildren = options.categories.some(
+                  (item) => item.parent_id === value,
+                );
+                field('categoryId', hasChildren ? '' : value);
+              }}
+              options={categoryParents}
+              required
+            />
+            <Select
+              label="Subcategory"
+              value={categoryChildren.length ? form.categoryId : ''}
+              onChange={(value) => field('categoryId', value)}
+              options={categoryChildren}
+              required={categoryChildren.length > 0}
+              optional={categoryChildren.length === 0}
+              disabled={!categoryParentId || categoryChildren.length === 0}
+            />
+            <p className="field-help span-2">
+              Category identifies the service area; subcategory records the
+              specific issue for routing and reporting.
+            </p>
             <label className="span-2">
               Source reference (optional)
               <input
@@ -2118,7 +2148,6 @@ function PendingAttachment({
 function Select({
   label,
   options,
-  unavailableOptions,
   value,
   onChange,
   optional,
@@ -2127,7 +2156,6 @@ function Select({
 }: {
   label: string;
   options: Row[];
-  unavailableOptions?: Row[];
   value: string;
   onChange: (value: string) => void;
   optional?: boolean;
@@ -2149,15 +2177,6 @@ function Select({
             {String(item.name)}
           </option>
         ))}
-        {unavailableOptions?.length ? (
-          <optgroup label="Unavailable for this client or site" disabled>
-            {unavailableOptions.map((item) => (
-              <option key={String(item.id)} value={String(item.id)}>
-                {String(item.name)}
-              </option>
-            ))}
-          </optgroup>
-        ) : null}
       </select>
     </label>
   );
@@ -2370,10 +2389,12 @@ function describeTicketActivity(event: Row, ticket: Row): string[] {
   };
   switch (event.action) {
     case 'TICKET.QA_REVIEWED': {
-      const score = (rating: unknown) => rating == null ? 'Not rated' : `${rating}/5`;
-      const current = metadata.criteriaVersion === 2 || metadata.communication != null || metadata.processCompliance != null;
+      const scale = Number(metadata.criteriaVersion) === 3 ? 4 : 5;
+      const score = (rating: unknown) => rating == null ? 'Not rated' : `${rating}/${scale}`;
+      const current = metadata.criteriaVersion === 2 || metadata.criteriaVersion === 3 || metadata.communication != null || metadata.processCompliance != null;
       return [
-        metadata.average == null ? `${actor} recorded a QA review without ratings.` : `${actor} recorded a QA review — ${Math.round(Number(metadata.average) * 20)}% for rated points.`,
+        `${actor}: ${metadata.decision === 'PASS' ? 'QA passed — ready to close.' : metadata.decision === 'NEEDS_CORRECTION' ? 'QA needs correction — returned to technician.' : 'QA review recorded.'}`,
+        metadata.average == null ? 'Not rated.' : `${Math.round(Number(metadata.average) * 100 / scale)}% for rated points.`,
         `Solution accuracy: ${score(metadata.solutionAccuracy)}; troubleshooting quality: ${score(metadata.troubleshootingQuality)}; ` +
           (current
             ? `communication: ${score(metadata.communication)}; process compliance: ${score(metadata.processCompliance)}.`
@@ -2427,7 +2448,8 @@ function describeTicketActivity(event: Row, ticket: Row): string[] {
       ];
     default:
       return [`${actor} performed ${display(String(event.action).replace(/^TICKET\./, '').replaceAll('.', ' ')).toLowerCase()}.`,
-        ...(typeof before === 'string' || typeof after === 'string' ? [`${label(before)} → ${label(after)}`] : [])];
+        ...describeActivityDetails({before,after}),
+        ...(before !== after && (typeof before === 'string' || typeof after === 'string') ? [`${label(before)} → ${label(after)}`] : [])];
   }
 }
 
@@ -2474,14 +2496,14 @@ function TicketView({
   const backHref = commentPath + (backQuery.size ? '?'+backQuery : '');
   const composeHref = (type:'internal-note'|'public-reply') => commentPath+'?'+new URLSearchParams({...Object.fromEntries(backQuery),compose:type});
   const ticketStatus = String(ticket.status);
-  const awaitingReview = ticketStatus === 'RESOLVED';
+  const awaitingReview = ticket.qa_status === 'PENDING';
+  const canClose = canEdit && ticketQaCanClose(ticket, viewerId, canReview, intern);
   const canChangeStatus = canEdit &&
-    (canReview || (ticket.assigned_user_id === viewerId &&
+    (canReview || canClose || (ticket.assigned_user_id === viewerId &&
       !['RESOLVED', 'CLOSED', 'CANCELLED'].includes(ticketStatus)));
-  const canChangeFields = canChangeStatus && !intern;
-  const statusOptions = options.statuses.filter((status) =>
-    canReview || !['CLOSED', 'CANCELLED'].includes(status),
-  );
+  const canChangeFields = canChangeStatus && !intern && (canReview || ticketStatus !== 'RESOLVED');
+  const statusOptions = options.statuses.filter((status) => status === ticketStatus ||
+    (status === 'CLOSED' ? canClose : ticketStatus === 'RESOLVED' && !canReview ? false : canReview || status !== 'CANCELLED'));
   const assignees = useTicketAssignees(
     canAssign ? String(ticket.client_id ?? '') : '',
     String(ticket.site_id ?? ''),
@@ -2529,6 +2551,7 @@ function TicketView({
     try {
       await request(path, { method, body: JSON.stringify(body) });
       onNotice(success);
+      if (path === base && body.status) reviewQueueChanged();
       refresh();
       return true;
     } catch (reason) {
@@ -2574,7 +2597,7 @@ function TicketView({
           eventKind: 'history',
           sort: String(item.created_at),
         })),
-      ].sort((a, b) => a.sort.localeCompare(b.sort)),
+      ].sort((a, b) => (parseApiTimestamp(a.sort)?.getTime() ?? 0) - (parseApiTimestamp(b.sort)?.getTime() ?? 0)),
     [detail],
   );
   if(composeType) return canEdit && !(intern && composeType==='PUBLIC')
@@ -2599,7 +2622,7 @@ function TicketView({
             : 'Read-only team ticket. You can review its details and activity because it belongs to one of your assigned sites.'}
         </div>
       ) : null}
-      {awaitingReview && <div className="notice">Resolved. Waiting for review and closure.</div>}
+      {awaitingReview && <div className="notice">Resolved. Waiting for QA before closure.</div>}
       <TicketInformation ticket={ticket} history={detail.history} />
       {canAssign && !ticket.assigned_user_id ? (
         <div className="panel ticket-claim-panel">
@@ -2618,6 +2641,7 @@ function TicketView({
       >
         <div className="ticket-detail-grid">
           <div className="ticket-main-column">
+            <TicketQaSummary ticket={ticket} />
             <section className="panel ticket-summary">
               <div className="ticket-summary-heading">
                 <div className="ticket-badges">
@@ -2630,7 +2654,7 @@ function TicketView({
                     />
                   ) : null}
                 </div>
-                {canReview ? (
+                {canReview && qaTicketIsResolved(ticket.status, ticket.resolved_at) ? (
                   <TicketQaCheck
                     ticket={ticket}
                     history={detail.history.map(event => ({
@@ -2643,6 +2667,11 @@ function TicketView({
                 ) : null}
               </div>
               <TicketTags tags={ticket.tags} />
+              <p><TicketQaBadge ticket={ticket} /></p>
+              <div className="v38-row">
+                {canClose && <button type="button" className="primary" disabled={busy} onClick={() => void mutate(base, {status: 'CLOSED'}, 'Ticket closed after QA passed.', 'PATCH')}>Close ticket</button>}
+                {canEdit && ticket.assigned_user_id === viewerId && ticket.qa_status === 'NEEDS_CORRECTION' && <button type="button" className="primary" disabled={busy} onClick={() => void mutate(base, {status: 'RESOLVED'}, 'Ticket sent for QA again.', 'PATCH')}>Submit for QA again</button>}
+              </div>
               <p>{String(ticket.description)}</p>
               <small>
                 Created {formatDate(ticket.created_at)} by{' '}

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { reviewQueueChanged } from './review-pending-badge';
 import { reviewedFetch } from './reviewed-fetch';
 import './submission-review-panel.css';
 
@@ -41,7 +42,7 @@ export default function SubmissionReviewPanel({ kind, csrfToken, revision, onRev
       const data = await response.json();
       if (!response.ok) throw Error(data.error?.message ?? 'Unable to save the review.');
       setNotice(decision === 'APPROVED' ? 'Approved. The submission is now available within its permitted audience.' : 'Returned to the author for changes.');
-      setSelected(undefined); setComment(''); setRefresh(x => x + 1); onReviewed();
+      setSelected(undefined); setComment(''); reviewQueueChanged(); setRefresh(x => x + 1); onReviewed();
     } catch (e) { setError((e as Error).message); setRefresh(x => x + 1); }
     finally { setBusy(false); }
   }

@@ -14,8 +14,8 @@ export function eligibleChangeApprovers(users:ChangePerson[],sites:string[],type
     return covers&&(type==='STANDARD'||![creator,owner,requesterUser].includes(person.id));
   });
 }
-export function ChangeChoice({label,name,items,values,onChange,multiple=false,all=false,allLabel='All departments',disabled=false}: {
-  label:string;name:string;items:{id:string;name:string;email?:string}[];values:string[];onChange:(ids:string[])=>void;multiple?:boolean;all?:boolean;allLabel?:string;disabled?:boolean;
+export function ChangeChoice({label,name,items,values,onChange,multiple=false,all=false,disabled=false}: {
+  label:string;name:string;items:{id:string;name:string;email?:string}[];values:string[];onChange:(ids:string[])=>void;multiple?:boolean;all?:boolean;disabled?:boolean;
 }){
   const root=useRef<HTMLDivElement>(null);const [open,setOpen]=useState(false);const [search,setSearch]=useState('');
   useEffect(()=>{if(!open)return;const close=(event:PointerEvent)=>{if(event.target instanceof Node&&!root.current?.contains(event.target))setOpen(false);};document.addEventListener('pointerdown',close);return()=>document.removeEventListener('pointerdown',close);},[open]);
@@ -28,7 +28,7 @@ export function ChangeChoice({label,name,items,values,onChange,multiple=false,al
     <button type="button" className="change-choice-trigger" disabled={disabled} aria-label={label} aria-expanded={open} aria-haspopup="dialog" onClick={()=>setOpen(current=>!current)}><span>{shown||`Select ${label.toLowerCase()}…`}</span><span aria-hidden="true">⌄</span></button>
     {open?<div className="change-choice-menu" role="dialog" aria-label={`${label} choices`}>
       <input type="search" autoFocus aria-label={`Search ${label.toLowerCase()}`} placeholder={items.some(item=>item.email)?'Search name or email…':`Search ${label.toLowerCase()}…`} value={search} onChange={event=>setSearch(event.target.value)}/>
-      {multiple&&all?<button type="button" className="change-choice-all" onClick={()=>onChange(values.length===items.length?[]:items.map(item=>item.id))}>{values.length===items.length&&items.length?'Clear all':allLabel}</button>:null}
+      {multiple&&all?<button type="button" className="change-choice-all" onClick={()=>onChange(values.length===items.length?[]:items.map(item=>item.id))}>{values.length===items.length&&items.length?'Clear all':'All departments'}</button>:null}
       {multiple?<button type="button" className="change-choice-all" onClick={()=>onChange([])}>Clear selection</button>:null}
       {!matches.length?<p>No matching options.</p>:null}
       <div className="change-choice-options" role="listbox" aria-label={label} aria-multiselectable={multiple} onKeyDown={event=>{if(!['ArrowDown','ArrowUp','Home','End'].includes(event.key))return;const options=[...event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="option"]')];const index=options.indexOf(document.activeElement as HTMLButtonElement);if(!options.length)return;event.preventDefault();const next=event.key==='Home'?0:event.key==='End'?options.length-1:event.key==='ArrowDown'?(index+1)%options.length:(index-1+options.length)%options.length;options[next]?.focus();}}>

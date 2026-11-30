@@ -1,3 +1,6 @@
+import ReviewPendingBadge, { reviewQueueChanged } from './review-pending-badge';
+import ActivityDetails from './activity-details';
+import { formatApiDate } from './api-time';
 import { hasFullAccess } from './role-access';
 import ProfileIdentity from './profile-identity';
 import { uiLabel } from './ui-label';
@@ -17,7 +20,7 @@ import TemplateDeleteConfirmation from './template-delete-confirmation';
 import ChangeLifecycleControls, { type ChangeLifecycle } from './change-lifecycle-controls';
 import ChangeRequestFields, { defaultChangeOrganization } from './change-request-fields';
 import { canCreateChangePlan, canSaveChangePlanDirectly, applyChangePlanToForm, templateApprovalNames, type TemplateApproval, type ChangePlanData, type SavedChangePlan } from './change-plan-model';
-import { canReviewChangeRequests } from './change-review-access';
+import { deliveryAllowed } from './delivery-permissions';
 import type {
   ChangeTemplate,
   GovernanceConfig,
@@ -57,7 +60,7 @@ interface Options {
   changeMailbox: string;
 }
 const label = uiLabel;
-const date = (v: unknown) => (v ? new Date(String(v)).toLocaleString() : '—');
+const date = formatApiDate;
 async function fileToBase64(file: File) {
   return new Promise<string>((resolve, reject) => {
     const reader = new FileReader();
@@ -85,7 +88,7 @@ export default function ChangeWorkspace({
   const [session, setSession] = useState<Session>();
   const [reviewAccess,setReviewAccess] = useState({canReviewChanges:false,canReviewTemplates:false});
   const reviewingChanges = view === 'dashboard' && searchParams.get('reviewCM') === '1';
-  const canReviewCM = canReviewChangeRequests(session?.user.roles ?? []) || reviewAccess.canReviewChanges;
+  const canReviewCM = deliveryAllowed(session?.user,'CM','REVIEW') || reviewAccess.canReviewChanges;
   const [menu, setMenu] = useState(false);
   const [options, setOptions] = useState<Options>();
   const [data, setData] = useState<Row>();
@@ -96,6 +99,7 @@ export default function ChangeWorkspace({
   const [creatingTemplate, setCreatingTemplate] = useState(false);
   const [templateRevision, setTemplateRevision] = useState(0);
   function templateSaved(result: { status: string }) {
+    reviewQueueChanged();
     setCreatingTemplate(false); setTemplateRevision(value => value + 1);
     setNotice(result.status === 'APPROVED' ? 'Template saved and available in saved plans.' : 'Template submitted for approval. Your team lead, manager or administrator can review it in Review CM > Templates.');
   }
@@ -440,10 +444,10 @@ export default function ChangeWorkspace({
             </div>
             <div className="v38-row">
               {view === 'new' ? <Link className="secondary" href={`/changes?workspace=${encodeURIComponent(selectedWorkspace)}`}>Back to CM</Link> : null}
-              {session && canReviewCM && view !== 'new' && !reviewingChanges ? <Link className="secondary" href={`/changes?workspace=${encodeURIComponent(selectedWorkspace)}&reviewCM=1`}>Review CM</Link> : null}
-              {session && view === 'dashboard' && !reviewingChanges && canCreateChangePlan(session.user.roles) ? <button type="button" className="secondary" onClick={() => setCreatingTemplate(true)}>New template</button> : null}
+              {session && canReviewCM && view !== 'new' && !reviewingChanges ? <Link className="secondary" href={`/changes?workspace=${encodeURIComponent(selectedWorkspace)}&reviewCM=1`}>Review CM<ReviewPendingBadge kind="CHANGE" userId={session.user.id} includeTemplates={reviewAccess.canReviewTemplates} /></Link> : null}
+              {session && view === 'dashboard' && !reviewingChanges && deliveryAllowed(session.user,'CM','CREATE') && canCreateChangePlan(session.user.roles) ? <button type="button" className="secondary" onClick={() => setCreatingTemplate(true)}>New template</button> : null}
               {reviewingChanges ? <Link className="secondary" href={`/changes?workspace=${encodeURIComponent(selectedWorkspace)}`}>Back to changes</Link> : null}
-              {session && !readOnly && view !== 'new' && (canCreateChangePlan(session.user.roles) || Boolean(session.user.changeAccess && session.user.changeAccess!=='NONE')) ? (
+              {session && !readOnly && view !== 'new' && deliveryAllowed(session.user,'CM','CREATE') && (canCreateChangePlan(session.user.roles) || Boolean(session.user.changeAccess && session.user.changeAccess!=='NONE')) ? (
                 <Link className="primary" href={`/changes/new?workspace=${encodeURIComponent(selectedWorkspace)}`}>
                   + Raise change
                 </Link>
@@ -463,7 +467,7 @@ export default function ChangeWorkspace({
             <ChangeDashboard data={data} workspace={selectedWorkspace} />
           ) : null}
           {session && creatingTemplate ? <ChangePlanTemplateDialog roles={session.user.roles} requestedBy={session.user.displayName} request={request} onClose={() => setCreatingTemplate(false)} onSaved={templateSaved} /> : null}
-          {view === 'new' && session && !readOnly && options ? (
+          {view === 'new' && session && !readOnly && deliveryAllowed(session.user,'CM','CREATE') && options ? (
             <ChangeForm
               user={session.user}
               templateRevision={templateRevision}
@@ -1174,6 +1178,7 @@ function ChangeDetail({
                       <strong>{label(activity.event)}</strong>
                       <p>{String(activity.actor_name ?? 'System')}</p>
                       <p>{date(activity.created_at)}</p>
+                      <ActivityDetails details={activity.details}/>
                     </article>
                   ))}
                 </div>
@@ -1544,6 +1549,7 @@ function ChangeDetail({
               <p>
                 {String(h.actor_name ?? 'System')} · {date(h.created_at)}
               </p>
+              <ActivityDetails details={h.details}/>
             </article>
           ))}
         </section>

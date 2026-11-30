@@ -85,3 +85,4 @@ export default function RequesterSelect({ contacts, value, onChange, disabled }:
       search ? `${matches.length.toLocaleString()} matching users` : `${contacts.length.toLocaleString()} users`}</small>
   </div>;
 }
+

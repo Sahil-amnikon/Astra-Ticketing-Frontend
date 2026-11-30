@@ -109,7 +109,7 @@ export default function ClientDomains() {
                     : '/admin/client-domains',
                   {
                     clientId: client,
-                    domain: domain.trim().replace(/^@/, '').toLowerCase(),
+                    domain,
                     siteId: site || null,
                     active,
                     revision: editing?.revision,
@@ -148,14 +148,10 @@ export default function ClientDomains() {
                 <input
                   required
                   placeholder="example.com"
-                  maxLength={254}
-                  aria-describedby="client-email-domain-help"
+                  maxLength={253}
                   value={domain}
                   onChange={(e) => setDomain(e.target.value)}
                 />
-                <small id="client-email-domain-help" className="hint">
-                  Enter example.com or @example.com.
-                </small>
               </label>
               <label>
                 Default site

@@ -157,7 +157,7 @@ export default function SiteDomains({
               body: JSON.stringify({
                 clientId: String(site.client_id),
                 siteId: String(site.id),
-                domain: domain.trim().replace(/^@/, '').toLowerCase(),
+                domain,
                 active,
                 revision: editing?.revision,
               }),
@@ -182,16 +182,12 @@ export default function SiteDomains({
             <input
               id="site-email-domain"
               required
-              maxLength={254}
+              maxLength={253}
               placeholder="company.example"
-              aria-describedby="site-email-domain-help"
               value={domain}
               disabled={busy || !eligible}
               onChange={(e) => setDomain(e.target.value)}
             />
-            <small id="site-email-domain-help" className="hint">
-              Enter company.example or @company.example.
-            </small>
           </label>
           <label className="site-domain-checkbox">
             <input

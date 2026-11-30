@@ -5,6 +5,7 @@ import { hasFullAccess } from './role-access';
 import { useEffect, useState } from 'react';
 import { uiLabel } from './ui-label';
 import Link from '../navigation/link';
+import './microsoft-sign-in.css';
 import { useRouter } from '../navigation/hooks';
 import BrandMark, { BrandLogo } from './brand-mark';
 import UiIcon from './ui-icon';
@@ -53,7 +54,7 @@ const workspaces = [
     href: '/client',
     title: 'Client portal',
     detail: 'Request support, follow your tickets and read published guidance.',
-    roles: ['USER', 'ADMIN', 'MANAGER'],
+    roles: ['USER', 'MANAGER'],
   },
   {
     href: '/operations',
@@ -92,11 +93,8 @@ function canOpenPortal(portal: Portal, roles: string[]) {
 export default function ServiceDesk({ portal = 'home' }: { portal?: Portal }) {
   const router = useRouter();
   const [signInError, setSignInError] = useState('');
-  const [microsoftConfigured, setMicrosoftConfigured] = useState(false);
-  const [passwordTestLogin, setPasswordTestLogin] = useState(false);
   const [localTestLogin, setLocalTestLogin] = useState(false);
-  const [login, setLogin] = useState('');
-  const [password, setPassword] = useState('');
+  const [microsoftConfigured, setMicrosoftConfigured] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   const [state, setState] = useState<ViewState>({ kind: 'loading' });
 
@@ -130,11 +128,14 @@ export default function ServiceDesk({ portal = 'home' }: { portal?: Portal }) {
           );
 
         if (!status.ok) throw new Error('status');
-        const configuration = (await status.json()) as { configured: boolean; localTestLogin?: boolean; microsoftConfigured?: boolean; passwordTestLogin?: boolean };
+        const configuration = (await status.json()) as { configured: boolean; localTestLogin?: boolean; microsoftConfigured?: boolean };
         if (active) {
-          setMicrosoftConfigured(configuration.microsoftConfigured === true);
-          setPasswordTestLogin(configuration.passwordTestLogin === true);
           setLocalTestLogin(configuration.localTestLogin === true);
+          setMicrosoftConfigured(configuration.microsoftConfigured === true);
+        }
+        if (!configuration.configured) {
+          if (active) setState({ kind: 'unconfigured' });
+          return;
         }
         const session = await fetch('/api/auth/me', { cache: 'no-store' });
         if (session.status === 401) {
@@ -185,125 +186,9 @@ export default function ServiceDesk({ portal = 'home' }: { portal?: Portal }) {
     }
   }
 
-  async function enterLocalPreview() {
-    setSigningIn(true);
-    setSignInError('');
-    try {
-      const response = await fetch('/api/auth/local-test', { method: 'POST' });
-      if (!response.ok) throw new Error('Unable to enter the local test workspace.');
-      window.location.assign('/');
-    } catch {
-      setSignInError('Unable to enter the local test workspace. Please retry.');
-      setSigningIn(false);
-    }
-  }
-
-  async function passwordLogin(event: React.FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!passwordTestLogin || signingIn) return;
-    setSigningIn(true);
-    setSignInError('');
-    try {
-      const response = await fetch('/api/auth/test-password', {
-        method: 'POST', headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ login: login.trim(), password, mode: 'employee' }),
-      });
-      if (!response.ok) {
-        const body = await response.json().catch(() => ({}));
-        throw new Error(body.error?.message ?? 'Unable to sign in. Please retry.');
-      }
-      setPassword('');
-      window.location.assign('/');
-    } catch (error) {
-      setSignInError(error instanceof Error ? error.message : 'Unable to sign in.');
-      setPassword('');
-      setSigningIn(false);
-    }
-  }
-
   if (state.kind === 'signed-out')
-    return (
-      <div className="astra-login">
-        <section className="astra-login-hero" aria-label="Welcome to ASTRA">
-          <div className="astra-login-intro">
-            <div className="astra-login-logo">
-              <BrandLogo />
-            </div>
-            <h2>
-              Welcome to <br />
-              ASTRA
-            </h2>
-            <p>
-              Your IT support, connected.
-              <br />A clear workspace for every service journey.
-            </p>
-          </div>
-          <small>ASTRA · Ticketing System</small>
-        </section>
-        <main className="astra-login-main">
-          <div className="astra-login-card">
-            <BrandLogo className="astra-login-small-logo" />
-            <div className="eyebrow">ASTRA</div>
-            <h1>IT Support Desk</h1>
-            <p>Sign in to your workspace.</p>
-            {signInError ? (
-              <div className="notice error" role="alert">
-                {signInError}
-              </div>
-            ) : null}
-            <form className="astra-password-login" onSubmit={(event) => void passwordLogin(event)}>
-              <label>
-                Work email
-                <input required type="email" autoComplete="username" value={login}
-                  maxLength={254} disabled={signingIn || !passwordTestLogin}
-                  onChange={(event) => setLogin(event.target.value)} />
-              </label>
-              <label>
-                Password
-                <input required type="password" autoComplete="current-password" value={password}
-                  maxLength={200} disabled={signingIn || !passwordTestLogin}
-                  onChange={(event) => setPassword(event.target.value)} />
-              </label>
-              <button type="submit" className="microsoft-button astra-sign-in" disabled={signingIn || !passwordTestLogin}>
-                {signingIn ? 'Signing in…' : 'Sign in'}
-              </button>
-              <details>
-                <summary>Forgot password?</summary>
-                <p>Contact your ASTRA administrator for help resetting your password.</p>
-              </details>
-            </form>
-            {microsoftConfigured && (
-              <Link prefetch={false} className="secondary astra-admin-login" href="/api/auth/login?returnTo=%2F">
-                Continue with Microsoft
-              </Link>
-            )}
-            {localTestLogin && (
-              <button type="button" className="secondary astra-admin-login" disabled={signingIn}
-                onClick={() => void enterLocalPreview()}>
-                Enter local test workspace
-              </button>
-            )}
-            {!passwordTestLogin && (
-              <p role="status">Email and password sign-in is unavailable in this environment.</p>
-            )}
-            <div className="astra-login-divider">
-              <span>SECURE WORKSPACE ACCESS</span>
-            </div>
-            <p>
-              <Link className="support-inline-link" href="/support">
-                Need help? Submit a client support request →
-              </Link>
-            </p>
-            <small>
-              Your approved access determines the workspaces you can open.
-            </small>
-          </div>
-          <small className="astra-login-footer">
-            Support starts with a secure connection.
-          </small>
-        </main>
-      </div>
-    );
+    return <CommonSignIn initialError={signInError} />;
+
   return (
     <div className="min-h-screen astra-workspace-picker">
       <header className="border-b border-slate-200 bg-white px-6 py-5 md:px-12">
@@ -506,4 +391,152 @@ function ModuleCard({ title, detail }: { title: string; detail: string }) {
       <p className="mt-2 text-sm leading-6 text-slate-600">{detail}</p>
     </article>
   );
+}
+
+function CommonSignIn({ initialError }: { initialError: string }) {
+  const [signInError, setSignInError] = useState(initialError);
+  const [localTestLogin, setLocalTestLogin] = useState(false);
+  const [microsoftConfigured, setMicrosoftConfigured] = useState(false);
+  const [passwordTestLogin, setPasswordTestLogin] = useState(false);
+  const [login, setLogin] = useState('');
+  const [password, setPassword] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    void fetch('/api/auth/status', { cache: 'no-store', signal: controller.signal })
+      .then((response) => {
+        if (!response.ok) throw new Error('Sign-in settings unavailable.');
+        return response.json();
+      })
+      .then((status) => {
+        setLocalTestLogin(status.localTestLogin === true);
+        setMicrosoftConfigured(status.microsoftConfigured === true);
+        setPasswordTestLogin(status.passwordTestLogin === true);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setSignInError('Unable to load sign-in options. Refresh to retry.');
+      });
+    return () => controller.abort();
+  }, []);
+
+  async function enterLocalPreview() {
+    setSigningIn(true);
+    setSignInError('');
+    try {
+      const response = await fetch('/api/auth/local-test', { method: 'POST' });
+      if (!response.ok) throw new Error('Unable to enter the local test workspace.');
+      window.location.assign('/');
+    } catch {
+      setSignInError('Unable to enter the local test workspace. Please retry.');
+      setSigningIn(false);
+    }
+  }
+
+  async function passwordLogin(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!passwordTestLogin || signingIn) return;
+    setSigningIn(true);
+    setSignInError('');
+    try {
+      const response = await fetch('/api/auth/test-password', {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ login: login.trim(), password, mode: 'employee' }),
+      });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(body.error?.message ?? 'Unable to sign in. Please retry.');
+      }
+      setPassword('');
+      window.location.assign('/');
+    } catch (error) {
+      setSignInError(error instanceof Error ? error.message : 'Unable to sign in.');
+      setPassword('');
+      setSigningIn(false);
+    }
+  }
+
+    return (
+      <div className="astra-login">
+        <section className="astra-login-hero" aria-label="Welcome to ASTRA">
+          <div className="astra-login-intro">
+            <div className="astra-login-logo">
+              <BrandLogo />
+            </div>
+            <h2>
+              Welcome to <br />
+              ASTRA
+            </h2>
+            <p>
+              Your IT support, connected.
+              <br />A clear workspace for every service journey.
+            </p>
+          </div>
+          <small>ASTRA · Ticketing System</small>
+        </section>
+        <main className="astra-login-main">
+          <div className="astra-login-card">
+            <BrandLogo className="astra-login-small-logo" />
+            <div className="eyebrow">ASTRA</div>
+            <h1>IT Support Desk</h1>
+            <p>Sign in to your workspace.</p>
+            {signInError ? (
+              <div className="notice error" role="alert">
+                {signInError}
+              </div>
+            ) : null}
+            <form className="astra-password-login" onSubmit={(event) => void passwordLogin(event)}>
+              <label>
+                Work email
+                <input required type="email" autoComplete="username" value={login}
+                  maxLength={254} disabled={signingIn || !passwordTestLogin}
+                  onChange={(event) => setLogin(event.target.value)} />
+              </label>
+              <label>
+                Password
+                <input required type="password" autoComplete="current-password" value={password}
+                  maxLength={200} disabled={signingIn || !passwordTestLogin}
+                  onChange={(event) => setPassword(event.target.value)} />
+              </label>
+              <button type="submit" className="microsoft-button astra-sign-in" disabled={signingIn || !passwordTestLogin}>
+                {signingIn ? 'Signing in…' : 'Sign in'}
+              </button>
+              <details>
+                <summary>Forgot password?</summary>
+                <p>Contact your ASTRA administrator for help resetting your password.</p>
+              </details>
+            </form>
+            {microsoftConfigured && (
+              <Link prefetch={false} className="astra-admin-login astra-microsoft-sign-in" href="/api/auth/login?returnTo=%2F">
+                <span className="ms-icon" aria-hidden="true"><i /><i /><i /><i /></span>
+                <span>Sign in with Microsoft</span>
+                <svg className="microsoft-sign-in-arrow" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false"><path d="M5 12h14m-6-6 6 6-6 6" /></svg>
+              </Link>
+            )}
+            {localTestLogin && (
+              <button type="button" className="secondary astra-admin-login" disabled={signingIn}
+                onClick={() => void enterLocalPreview()}>
+                Enter local test workspace
+              </button>
+            )}
+            {!passwordTestLogin && (
+              <p role="status">Email and password sign-in is unavailable in this environment.</p>
+            )}
+            <div className="astra-login-divider">
+              <span>SECURE WORKSPACE ACCESS</span>
+            </div>
+            <p>
+              <Link className="support-inline-link" href="/support">
+                Need help? Submit a client support request →
+              </Link>
+            </p>
+            <small>
+              Your approved access determines the workspaces you can open.
+            </small>
+          </div>
+          <small className="astra-login-footer">
+            Support starts with a secure connection.
+          </small>
+        </main>
+      </div>
+    );
 }

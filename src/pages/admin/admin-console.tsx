@@ -120,12 +120,9 @@ export default function AdminConsole({
         throw new Error('Your session has expired. Sign in again.');
       }
       if (response.status === 403) {
-        const failure = await response.json().catch(() => undefined) as
-          | { error?: { message?: string } }
-          | undefined;
+        setSession(undefined);
         throw new Error(
-          failure?.error?.message ??
-            'This action was denied. Refresh the page to check your current access and try again.',
+          'Administrator access is required. Sign in with an approved account.',
         );
       }
       if (path === '/users/resolve' && response.status === 503)
@@ -189,7 +186,7 @@ export default function AdminConsole({
       const path =
         section === 'overview'
           ? '/admin/audit-logs?pageSize=6'
-          : `/admin/${section}?page=${page}&q=${encodeURIComponent(search)}&status=${status}${clientFilter ? `&clientId=${clientFilter}` : ''}${section === 'clients' ? '&customersOnly=true' : ''}`;
+          : `/admin/${section}?page=${page}&q=${encodeURIComponent(search)}&status=${status}${clientFilter ? `&clientId=${clientFilter}` : ''}`;
       void Promise.all([
         request(path),
         section === 'overview'
@@ -787,7 +784,7 @@ export default function AdminConsole({
                                   type="button"
                                   className="text-button"
                                   onClick={() => openEditor(row)}
-                                  aria-label={`Edit ${row.name ?? row.display_name ?? row.email ?? 'record'}`}
+                                  aria-label={`Edit ${row.name}`}
                                 >
                                   {section === 'sites' ? 'Edit' : 'Edit →'}
                                 </button>
@@ -798,7 +795,7 @@ export default function AdminConsole({
                                     setDeleteConfirmation('');
                                     setDeleting(row);
                                   }}
-                                  aria-label={`Delete ${row.name ?? row.display_name ?? row.email ?? 'record'}`}
+                                  aria-label={`Delete ${row.name}`}
                                 >
                                   Delete
                                 </button>

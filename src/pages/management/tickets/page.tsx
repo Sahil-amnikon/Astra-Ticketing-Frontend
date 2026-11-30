@@ -1,5 +1,5 @@
-import TicketWorkspace from '../../ticket-workspace';
-export const metadata = { title: 'Team Tickets | ASTRA' };
+import ModuleReports from '../module-reports';
+export const metadata = { title: 'Ticket Reports | ASTRA' };
 export default function Page() {
-  return <TicketWorkspace mode="management" view="list" />;
+  return <ModuleReports kind="tickets" />;
 }

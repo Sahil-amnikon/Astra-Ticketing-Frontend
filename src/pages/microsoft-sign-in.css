@@ -1,0 +1,31 @@
+html.spark-ui body .astra-login .astra-login-card .astra-microsoft-sign-in {
+  display: grid;
+  grid-template-columns: 22px minmax(0, 1fr) 22px;
+  align-items: center;
+  gap: 14px;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 52px;
+  margin-top: 12px;
+  padding: 14px 17px;
+  border: 1px solid #d8e2ff;
+  border-radius: 15px;
+  background: #fff;
+  color: #13223d;
+  box-shadow: 0 8px 24px rgb(33 54 100 / 6%);
+  text-decoration: none;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 22px;
+  transition: border-color 150ms ease, box-shadow 150ms ease;
+}
+html.spark-ui body .astra-login .astra-login-card .astra-microsoft-sign-in:hover {
+  border-color: #aabff9;
+  box-shadow: 0 8px 24px rgb(33 54 100 / 11%);
+}
+html.spark-ui body .astra-login .astra-login-card .astra-microsoft-sign-in:focus-visible {
+  outline: 3px solid #315fc0;
+  outline-offset: 3px;
+}
+.astra-microsoft-sign-in .microsoft-sign-in-arrow { width: 18px; height: 18px; justify-self: end; }

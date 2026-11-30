@@ -571,13 +571,8 @@ export default function RecordForm({
         if (related && ['contacts', 'assets'].includes(resource))
           payload.siteId = related;
         if (related && resource === 'categories') payload.parentId = related;
-        if (resource === 'sites' && !record) {
-          const enteredDomain = String(form.get('emailDomain') ?? '').trim();
-          const emailDomain = enteredDomain.replace(/^@/, '').toLowerCase();
-          if (enteredDomain && (!emailDomain.includes('.') || /[@\s/:*]/.test(emailDomain)))
-            throw new Error('Enter a work email domain such as example.com or @example.com.');
-          payload.emailDomain = emailDomain || undefined;
-        }
+        if (resource === 'sites' && !record)
+          payload.emailDomain = String(form.get('emailDomain') ?? '').trim() || undefined;
         if (record) payload.active = form.get('active') === 'true';
       }
       await request(
@@ -869,7 +864,7 @@ export default function RecordForm({
                   </div>
                   <RecordPicker
                     resource="clients"
-                    label="MSP"
+                    label="Choose MSP"
                     value={client}
                     onChange={setClient}
                     request={request}
@@ -1003,9 +998,9 @@ export default function RecordForm({
               ) : null}
               {hasFullAccessRole(selectedRole) ? (
                 <div className="wide admin-access-note">
-                  <strong>{selectedRole === 'MANAGER' ? 'Manager — Amnikon' : 'Administrator — all workspaces and all MSPs'}</strong>
+                  <strong>{selectedRole === 'MANAGER' ? 'Manager — Amnikon' : 'Administrator — Amnikon'}</strong>
                   <p>
-                    {selectedRole === 'MANAGER' ? 'Company: Amnikon. ' : ''}
+                    Company: Amnikon. Access: all MSPs, clients and sites.
                     All clients, internal work and Change Management are included automatically.
                     This role also manages people, permissions and system configuration. No MSP or client selection is required.
                   </p>
@@ -1109,7 +1104,7 @@ export default function RecordForm({
                     <label>
                       Domain name (optional)
                       <input name="emailDomain" maxLength={253} placeholder="example.com" />
-                      <small>Enter the requester’s work email domain, with or without a leading @.</small>
+                      <small>Enter the domain after @ in the requester’s work email.</small>
                     </label>
                   </div>
                 );

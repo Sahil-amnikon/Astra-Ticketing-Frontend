@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { reviewQueueChanged } from './review-pending-badge';
 import { reviewedFetch } from './reviewed-fetch';
 import { formatApiDate } from './api-time';
 import { changeReviewQuery, defaultChangeReviewFilter, type ChangeReviewFilter } from './change-review-query';
@@ -93,7 +94,7 @@ export default function ChangeReviewWorkspace({ csrfToken,canReviewTemplates=tru
     try {
       await request(requestType === 'TEMPLATE' ? `/changes/templates/${detail.entity_id}/review` : `/submission-reviews/CHANGE/${detail.entity_id}/decision`, { method: 'POST', body: JSON.stringify({ decision, comment: comment.trim(), revision: detail.revision }) });
       setNotice(decision === 'APPROVED' ? requestType === 'TEMPLATE' ? 'Template approved. It is now available in saved plans. Each new change still needs its own approval.' : 'Change approved. The assigned technician can start work, record results and send it for closure review.' : 'The request was returned to the technician with your comment.');
-      resetReview(); setRefresh(value => value + 1);
+      reviewQueueChanged(); resetReview(); setRefresh(value => value + 1);
     } catch (e) { setError((e as Error).message); }
     finally { setBusy(false); }
   }

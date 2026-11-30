@@ -138,8 +138,6 @@
 }
 .access-options > button {
   display: flex;
-  flex: 0 0 auto;
-  height: auto;
   align-items: center;
   text-align: left;
   gap: 12px;
@@ -151,22 +149,6 @@
   background: transparent;
   font: inherit;
   cursor: pointer;
-}
-.access-options > button > span:not(.access-avatar) {
-  flex: 1 1 0;
-  min-width: 0;
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
-.access-selector > .pager {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-top: 14px;
-}
-.access-selector > .pager > small {
-  white-space: nowrap;
 }
 .access-options > button[aria-pressed='true'] {
   background: var(--blue-soft);
@@ -456,7 +438,6 @@
   }
 }
 
-.astra-admin-login { display: flex; justify-content: center; width: 100%; margin-top: 12px; }
 .astra-password-login { display: grid; gap: 16px; text-align: left; margin-top: 28px; }
 .astra-password-login label { display: grid; gap: 8px; color: #1d3158; font-weight: 600; }
 .astra-password-login input { width: 100%; box-sizing: border-box; padding: 12px 14px; border: 1px solid #d8e2f2; border-radius: 10px; background: var(--surface, #fff); color: inherit; font: inherit; }
@@ -464,3 +445,23 @@
 .astra-password-login .astra-admin-login { margin-top: 0; }
 [data-theme="dark"] .astra-password-login label { color: #d8e4fa; }
 [data-theme="dark"] .astra-password-login input { background: #17253b; border-color: #344763; }
+
+
+/* Keep permission-list rows readable while scrolling. */
+html body .access-selector .access-options > button {
+  flex: 0 0 auto;
+  height: auto;
+}
+html body .access-selector .access-options > button > span:not(.access-avatar) {
+  flex: 1 1 0;
+  min-width: 0;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+html body .access-selector > .pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 14px;
+}

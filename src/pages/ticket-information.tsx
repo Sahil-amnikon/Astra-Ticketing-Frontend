@@ -30,7 +30,6 @@ export default function TicketInformation({ ticket, history }: { ticket: Row; hi
   const internal = ticket.client_id === '00000000-0000-4000-8000-000000000132';
   const additionalUsers = Array.isArray(ticket.additional_requesters) ? ticket.additional_requesters as Row[] : [];
   const users = [{ name: ticket.requester_name, email: ticket.requester_email }, ...additionalUsers];
-  const categories=Array.isArray(ticket.categories)?ticket.categories as Row[]:[];
   const facts = [
     ['MSP', text(ticket.client_name)],
     ['Client', text(ticket.site_name, internal ? 'Internal request' : 'Not specified')],
@@ -42,7 +41,7 @@ export default function TicketInformation({ ticket, history }: { ticket: Row; hi
     ['Last resolved by', text(resolution?.actor_name ?? ticket.resolved_by_name, resolution || ['RESOLVED', 'CLOSED'].includes(String(ticket.status)) ? 'Not recorded' : 'Not resolved')],
     ['Created', formatApiDate(ticket.created_at)],
     ['Last resolved', formatApiDate(resolution?.created_at ?? ticket.resolved_at)],
-    [categories.length>1?'Categories':'Category',categories.length?categories.map(category=>text(category.name)).join(', '):text(ticket.category_name)],
+    ['Category', text(ticket.category_name)],
     ['SLA', label(ticket.sla_status)],
   ];
   return <section className="panel ticket-information" aria-labelledby="ticket-information-title">

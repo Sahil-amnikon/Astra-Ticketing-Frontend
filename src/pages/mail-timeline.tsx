@@ -1,3 +1,4 @@
+import { formatApiDate } from './api-time';
 'use client';
 import { useCallback, useEffect, useState } from 'react';
 type Message = {
@@ -74,7 +75,7 @@ export default function MailTimeline({
               </strong>
               <span className="v38-chip">{m.state.replaceAll('_', ' ')}</span>
             </div>
-            <small>{new Date(m.created_at).toLocaleString()}</small>
+            <small>{formatApiDate(m.created_at)}</small>
             <h3>{m.subject}</h3>
             <p className="v38-prewrap">{m.body}</p>
             {m.attachment_warnings?.map((warning) => <p key={warning} role="status" className="notice">{warning}</p>)}

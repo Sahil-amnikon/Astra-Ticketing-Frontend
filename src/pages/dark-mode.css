@@ -1,5 +1,8 @@
 html[data-theme='dark'] {
   color-scheme: dark;
+  --spark-input-bg: #121d2e;
+  --spark-soft: #1d2c43;
+  --spark-control-border: #60748e;
   --spark-page: #0d1422;
   --spark-surface: #121d2e;
   --spark-surface-raised: #19263a;
@@ -273,6 +276,7 @@ html[data-theme='dark']
   background: var(--blue-soft);
   color: var(--blue);
 }
+
 /* Complete dark surfaces for shared and feature-specific components. */
 html.spark-ui[data-theme='dark'] body {
   --border: var(--spark-border);
@@ -352,9 +356,25 @@ html.spark-ui[data-theme='dark'] body :is(.pill, .v38-chip, .technology-tag,
   border-color: var(--spark-border);
 }
 html.spark-ui[data-theme='dark'] body :is(.priority-low, .status.ACTIVE,
-  .status-resolved, .sla-on_track, .sla-met, .technology-tag) {
+  .status-resolved, .sla-on_track, .sla-met) {
   background: var(--spark-success-soft);
   color: var(--spark-success-text);
+}
+/* Retain each tag's semantic colour in dark mode. */
+html.spark-ui[data-theme='dark'] body .technology-tag.technology-tag-blue {
+  background: var(--spark-primary-soft); color: var(--spark-link);
+}
+html.spark-ui[data-theme='dark'] body .technology-tag.technology-tag-purple {
+  background: var(--spark-violet-soft); color: var(--spark-violet-text);
+}
+html.spark-ui[data-theme='dark'] body .technology-tag.technology-tag-green {
+  background: var(--spark-success-soft); color: var(--spark-success-text);
+}
+html.spark-ui[data-theme='dark'] body .technology-tag.technology-tag-orange {
+  background: var(--spark-warning-soft); color: var(--spark-warning-text);
+}
+html.spark-ui[data-theme='dark'] body .technology-tag.technology-tag-red {
+  background: var(--spark-danger-soft); color: var(--spark-danger-text);
 }
 html.spark-ui[data-theme='dark'] body :is(.priority-medium,
   .status-known_error, .status-waiting_for_client, .status-waiting_for_vendor,
@@ -410,6 +430,7 @@ html.spark-ui[data-theme='dark'] body :is(.glance-options > label,
 html.spark-ui[data-theme='dark'] body :is(.link-button, .text-button) {
   color: var(--spark-link);
 }
+
 /* Dark inline forms and expandable headings. */
 html.spark-ui[data-theme='dark'] body .inline-form {
   background: var(--spark-surface);
@@ -426,4 +447,95 @@ html.spark-ui[data-theme='dark'] body .expandable-panel > summary:hover {
 html.spark-ui[data-theme='dark'] body .expandable-panel .expandable-chevron {
   color: var(--spark-muted);
   border-color: currentColor;
+}
+
+/* Shared form controls, including buttons that act as selects and portal menus.
+   Keep the pair of surface/text colours together; feature CSS loads on demand. */
+html.spark-ui[data-theme='dark'] body :is(.change-choice-trigger,
+  .change-template-picker-trigger, .requester-select-trigger,
+  .directory-picker .directory-picker-trigger, .kb-ticket-picker-trigger) {
+  background-color: var(--spark-input-bg);
+  color: var(--spark-text);
+  border-color: var(--spark-control-border);
+}
+html.spark-ui[data-theme='dark'] body :is(input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+  select:not(.directory-picker-validation), textarea, .kb-inline-editor) {
+  background-color: var(--spark-input-bg);
+  color: var(--spark-text);
+  border-color: var(--spark-control-border);
+  caret-color: var(--spark-text);
+}
+html.spark-ui[data-theme='dark'] body :is(.change-choice-trigger,
+  .change-template-picker-trigger, .requester-select-trigger,
+  .directory-picker .directory-picker-trigger, .kb-ticket-picker-trigger,
+  input:not([type='checkbox']):not([type='radio']):not([type='hidden']),
+  select:not(.directory-picker-validation), textarea):disabled {
+  background-color: var(--spark-surface-raised);
+  color: var(--spark-muted);
+  -webkit-text-fill-color: var(--spark-muted);
+  opacity: 1;
+  cursor: not-allowed;
+}
+html.spark-ui[data-theme='dark'] body :is(.astra-select-menu .astra-select-option,
+  .directory-picker-popup button):disabled {
+  color: var(--spark-muted);
+  opacity: 1;
+  cursor: not-allowed;
+}
+html.spark-ui[data-theme='dark'] body :is(.change-choice-menu,
+  .change-template-choices, .requester-select-list, .directory-picker-popup,
+  .astra-select-menu) {
+  background-color: var(--spark-surface);
+  color: var(--spark-text);
+  border-color: var(--spark-control-border);
+  box-shadow: 0 12px 32px #0006;
+}
+html.spark-ui[data-theme='dark'] body :is(.change-choice-trigger,
+  .change-template-picker-trigger, .requester-select-trigger,
+  .directory-picker-trigger, .kb-ticket-picker-trigger, .kb-inline-editor):focus-visible {
+  outline: 2px solid var(--spark-link);
+  outline-offset: 2px;
+}
+html.spark-ui[data-theme='dark'] body :is(.requester-option-check,
+  .directory-picker-tick, .kb-ticket-picker-option strong) {
+  color: var(--spark-link);
+}
+html.spark-ui[data-theme='dark'] body :is(.change-template-trash,
+  .kb-inline-editor .kb-image-remove, .kb-ticket-selection > .kb-ticket-clear) {
+  color: var(--spark-danger-text);
+}
+html.spark-ui[data-theme='dark'] body :is(.change-template-trash,
+  .kb-inline-editor .kb-image-remove):hover {
+  background: var(--spark-danger-soft);
+}
+/* Administration chips and review badges must also follow the active theme. */
+html.spark-ui[data-theme='dark'] body :is(.group-scope, .group-member-list,
+  .group-permission-tags span, .site-domain-help, .site-domain-chips > span,
+  .site-row-actions > .text-button) {
+  background: var(--spark-surface);
+  color: var(--spark-text);
+  border-color: var(--spark-border);
+}
+html.spark-ui[data-theme='dark'] body :is(.group-scope p, .group-check small) {
+  color: var(--spark-muted);
+}
+html.spark-ui[data-theme='dark'] body :is(.group-state, .site-domain-enabled,
+  .change-review-status.status-approved) {
+  background: var(--spark-success-soft);
+  color: var(--spark-success-text);
+}
+html.spark-ui[data-theme='dark'] body :is(.group-state.inactive,
+  .site-domain-disabled, .site-domain-chips > span.disabled) {
+  background: var(--spark-surface);
+  color: var(--spark-muted);
+}
+html.spark-ui[data-theme='dark'] body .site-row-actions > .text-button:hover {
+  background: var(--spark-hover);
+  color: var(--spark-link);
+}
+html.spark-ui[data-theme='dark'] body :is(.change-review-status.status-rejected,
+  .site-row-actions > .text-button.danger) {
+  background: var(--spark-danger-soft);
+  color: var(--spark-danger-text);
+  border-color: var(--spark-danger-text);
 }

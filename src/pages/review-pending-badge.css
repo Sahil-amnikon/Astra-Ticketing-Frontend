@@ -1,0 +1,26 @@
+html.spark-ui body .review-pending-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  min-height: 22px;
+  box-sizing: border-box;
+  margin-inline-start: 8px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 18px;
+  vertical-align: middle;
+  font-variant-numeric: tabular-nums;
+}
+html.spark-ui body .review-pending-badge.is-empty {
+  background: var(--spark-hover, #edf3ff);
+  color: var(--spark-muted, #5b77a1);
+}
+html.spark-ui body .review-pending-badge.is-unavailable {
+  background: var(--spark-warning-soft, #fff5df);
+  color: var(--spark-warning-text, #8d590c);
+}

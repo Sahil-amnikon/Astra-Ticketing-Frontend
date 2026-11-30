@@ -8,32 +8,6 @@
 
 /* Consistent full-width article and service search. */
 .knowledge-toolbar{display:grid;gap:16px}.knowledge-search-heading h2{margin:0 0 6px}.knowledge-search-heading p{margin:0}.knowledge-toolbar .knowledge-search{width:100%;grid-template-columns:minmax(0,1fr) auto auto}.knowledge-toolbar .knowledge-search label{min-width:0}.knowledge-toolbar .knowledge-search input{box-sizing:border-box}.knowledge-toolbar>p{margin:0}@media(max-width:650px){.knowledge-toolbar .knowledge-search{grid-template-columns:1fr 1fr}.knowledge-toolbar .knowledge-search label{grid-column:1/-1}}
-/* Text and screenshots share one editable article document. */
-.kb-inline-editor {
-  min-height: 300px;
-  padding: 14px;
-  border: 1px solid var(--spark-border, #dce4f3);
-  border-radius: 10px;
-  background: var(--spark-surface, #f8faff);
-  color: var(--spark-text, #18244a);
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.7;
-  max-height: 650px;
-  overflow-y: auto;
-}
-.kb-inline-editor:focus { outline: 2px solid var(--spark-primary, #2b65d9); outline-offset: 2px; }
-.kb-inline-editor:empty::before { content: attr(data-placeholder); color: var(--spark-muted, #61728d); pointer-events: none; }
-.kb-inline-editor .kb-inline-image, .kb-content .kb-inline-image {
-  display: block;
-  max-width: 100%;
-  height: auto;
-  max-height: 550px;
-  object-fit: contain;
-  object-position: left;
-  margin: 12px 0;
-  border-radius: 6px;
-}
 
 /* Visible article box and medium-sized inline screenshots with removal controls. */
 html body .kb-editor > .kb-inline-editor {
@@ -66,3 +40,15 @@ html body .kb-ticket-link-form { display: flex; flex-wrap: wrap; align-items: fl
 html body .kb-ticket-link-form > label { display: flex; flex: 1 1 280px; max-width: 670px; flex-direction: column; gap: 8px; margin: 0; }
 html body .kb-ticket-link-form > label > select { width: 100%; min-height: 42px; margin: 0; box-sizing: border-box; }
 html body .kb-ticket-link-form > button { flex: 0 0 auto; min-height: 42px; margin: 0; align-self: flex-end; }
+
+/* Original legacy article layout, scoped away from existing plain-text articles. */
+html body .kb-legacy-article { width: 644px; max-width: 100%; box-sizing: border-box; font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: 14px; line-height: 1.428571429; white-space: normal; overflow-wrap: break-word; }
+html body .kb-legacy-article p { margin: 0 0 10px; }
+html body .kb-legacy-article :is(b,strong) { font-weight: 700; }
+html body .kb-legacy-article figure { display:block; padding:0; border:0; border-radius:0; margin:0 0 1em; }
+html body .kb-legacy-article figure img { max-width:100%; max-height:none; width:auto; height:auto; border-radius:0; margin:0; vertical-align:middle; }
+html body .kb-legacy-article :is(ul,ol) { padding-left:40px; margin:0 0 10px; }
+html body .kb-legacy-article pre { white-space:pre-wrap; }
+html body .kb-legacy-article table { border-collapse:collapse; max-width:100%; }
+html body .kb-legacy-article :is(td,th) { border:1px solid var(--spark-border,#ddd); padding:6px; }
+html body .kb-inline-editor.kb-legacy-article { width:100%; }

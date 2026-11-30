@@ -1,4 +1,8 @@
 'use client';
+import ReviewPendingBadge from './review-pending-badge';
+import { deliveryAllowed } from './delivery-permissions';
+import ActivityDetails from './activity-details';
+import { formatApiDate } from './api-time';
 import ExpandablePanel from './expandable-panel';
 import Link from '../navigation/link';
 import { useNavigate } from 'react-router-dom';
@@ -43,7 +47,7 @@ type Detail = {
     action: string;
     actor_name: string;
     created_at: string;
-    details: { body?: string; status?: string; previousStatus?: string };
+    details: unknown;
   }[];
   owners: { id: string; display_name: string }[];
   canEdit: boolean;
@@ -68,7 +72,7 @@ const label = (s: string) =>
     .replaceAll('_', ' ')
     .toLowerCase()
     .replace(/\b\w/g, (c) => c.toUpperCase());
-const date = (s: string) => new Date(s).toLocaleString();
+const date = formatApiDate;
 export default function ProblemWorkspace({
   initialCreate = false,
   initialProblem = '',
@@ -106,7 +110,7 @@ export default function ProblemWorkspace({
   const [attachDialog,setAttachDialog]=useState<{ticket?:ProblemSearchTicket;problem?:LinkedProblem}>();
   const [problemFocus,setProblemFocus]=useState<'solution'|'editor'>('solution');
   const [reviewing,setReviewing]=useState(()=>new URLSearchParams(window.location.search).get('reviewPM')==='1');
-  const reviewer=session?.user.roles.some(r=>['TEAM_LEAD','MANAGER','ADMIN'].includes(r));
+  const reviewer=deliveryAllowed(session?.user,'PM','REVIEW');
   const [draft, setDraft] = useState({
     clientId: initialClient,
     siteId: '',
@@ -281,7 +285,7 @@ export default function ProblemWorkspace({
       csrfToken={session?.csrfToken}
       error={w.error}
       notice={w.notice}
-      pageHeading={<header className="page-heading problem-page-heading"><div><p className="eyebrow">ASTRA / TICKETING SYSTEM</p><h1>{selected?detail?.problem.problem_number??'Problem details':creating?'Create problem':'Problem Management'}</h1><p>{selected?'View the investigation, linked tickets and findings, or update the problem.':creating?'Document the recurring issue and link related tickets for investigation.':'Investigate recurring tickets, share approved workarounds and prevent the same issue from returning.'}</p></div><div className="problem-heading-actions">{selected||creating?<Link className="secondary" href={'/problems?'+new URLSearchParams({workspace})}>Back to problems</Link>:null}{reviewer&&!selected&&!creating?<button type="button" className="secondary" onClick={()=>{setReviewing(!reviewing);setCreating(false);}}>{reviewing?'Back to problems':'Review PM'}</button>:null}{allowed&&!selected&&!creating?<Link className="primary" href={'/problems?'+new URLSearchParams({workspace,new:'1'})}>+ New problem</Link>:null}</div></header>}
+      pageHeading={<header className="page-heading problem-page-heading"><div><p className="eyebrow">ASTRA / TICKETING SYSTEM</p><h1>{selected?detail?.problem.problem_number??'Problem details':creating?'Create problem':'Problem Management'}</h1><p>{selected?'View the investigation, linked tickets and findings, or update the problem.':creating?'Document the recurring issue and link related tickets for investigation.':'Investigate recurring tickets, share approved workarounds and prevent the same issue from returning.'}</p></div><div className="problem-heading-actions">{selected||creating?<Link className="secondary" href={'/problems?'+new URLSearchParams({workspace})}>Back to problems</Link>:null}{reviewer&&!selected&&!creating?<button type="button" className="secondary" onClick={()=>{setReviewing(!reviewing);setCreating(false);}}>{reviewing?'Back to problems':<>Review PM{session && <ReviewPendingBadge kind="PROBLEM" userId={session.user.id} />}</>}</button>:null}{allowed&&deliveryAllowed(session?.user,'PM','CREATE')&&!selected&&!creating?<Link className="primary" href={'/problems?'+new URLSearchParams({workspace,new:'1'})}>+ New problem</Link>:null}</div></header>}
     >
       {!session ? (
         <p role="status">Loading your workspace…</p>
@@ -307,7 +311,7 @@ export default function ProblemWorkspace({
               </p>
             </div>
           </section>}
-          {creating && allowed && !selected && (
+          {creating && allowed && deliveryAllowed(session?.user,'PM','CREATE') && !selected && (
             <form id="problem-create" className="panel problem-form" onSubmit={create}>
               <div className="problem-detail-heading"><h2>Create problem</h2><Link className="secondary" href={'/problems?'+new URLSearchParams({workspace})}>Cancel</Link></div>
               <p className="hint">{session?.user.roles.includes('TECHNICIAN')&&!reviewer?'Submit this investigation for team lead, manager or administrator approval. After approval, permitted technicians can use the findings and workaround. ':'Document the recurring issue and link related tickets in the investigation. '}Linking tickets does not change their status or SLA.</p>
@@ -797,13 +801,7 @@ export default function ProblemWorkspace({
                         <small>
                           {h.actor_name} · {date(h.created_at)}
                         </small>
-                        {h.details.body && <p>{h.details.body}</p>}
-                        {h.details.status && (
-                          <p>
-                            {label(h.details.previousStatus ?? '')} →{' '}
-                            {label(h.details.status)}
-                          </p>
-                        )}
+                        <ActivityDetails details={h.details} />
                       </li>
                     ))}
                   </ol>

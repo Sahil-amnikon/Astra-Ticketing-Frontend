@@ -21,3 +21,24 @@ playwright-report/
 .agents/
 local-maintenance/logs/
 local-maintenance/.*
+
+# Private VM runtime files and generated output
+App_Data/
+**/bin/
+**/obj/
+node_modules/
+dist/
+.env
+.env.*
+!.env.example
+appsettings*.json
+!appsettings.Example.json
+*.dump
+*.bak
+*.tar.gz
+*.log
+*.pem
+*.key
+*.pfx
+*.p12
+local-maintenance/logs/
